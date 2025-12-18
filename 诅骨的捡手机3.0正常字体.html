@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天界面 - 优化版</title>
+    <style>
+        /* 引入自定义字体 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--chat-font, 'CustomFont', -apple-system, BlinkMacSystemFont, sans-serif);
+        }
+        
+        :root {
+            --left-bubble-color: #ffffff;
+            --right-bubble-color: #000000;
+            --left-text-color: #000000;
+            --right-text-color: #ffffff;
+            --chat-font: 'CustomFont', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
+        body {
+            height: 100vh;
+            background-color: #f8f8f8;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* 顶部栏样式 */
+        .header {
+            height: 80px;
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e5e5e5;
+            position: relative;
+            flex-shrink: 0;
+            padding: 0 15px;
+        }
+        
+        .back-button {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            color: #000;
+        }
+        
+        .contact-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .avatar-container {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            overflow: hidden;
+            background-color: #f0f0f0;
+        }
+        
+        .avatar {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .contact-nickname {
+            margin-top: 5px;
+            font-size: 14px;
+            color: #333;
+            cursor: pointer;
+            padding: 2px 8px;
+            border-radius: 10px;
+            transition: background-color 0.2s;
+        }
+        
+        .contact-nickname:hover {
+            background-color: #f0f0f0;
+        }
+        
+        .contact-nickname-input {
+            border: none;
+            outline: none;
+            text-align: center;
+            font-size: 14px;
+            background: transparent;
+            width: 120px;
+            border-bottom: 1px solid #000;
+        }
+        
+        .more-options {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            font-size: 18px;
+            color: #000;
+        }
+        
+        /* 下拉菜单 */
+        .dropdown-menu {
+            position: absolute;
+            top: 50px;
+            right: 0;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            padding: 8px 0;
+            width: 200px;
+            z-index: 100;
+            display: none;
+        }
+        
+        .dropdown-item {
+            padding: 10px 15px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        
+        .dropdown-item:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .dropdown-divider {
+            height: 1px;
+            background-color: #e5e5e5;
+            margin: 5px 0;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        /* 消息区域样式 */
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        
+        .message {
+            max-width: 70%;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            border-radius: 18px;
+            position: relative;
+            word-wrap: break-word;
+            line-height: 1.4;
+            font-size: 15px;
+        }
+        
+        .message-left {
+            align-self: flex-start;
+            background-color: var(--left-bubble-color);
+            color: var(--left-text-color);
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+        
+        .message-right {
+            align-self: flex-end;
+            background-color: var(--right-bubble-color);
+            color: var(--right-text-color);
+            border-bottom-right-radius: 4px;
+        }
+        
+        /* 发送失败状态 */
+        .message-failed {
+            position: relative;
+        }
+        
+        .failed-indicator {
+            position: absolute;
+            bottom: -15px;
+            right: 5px;
+            font-size: 12px;
+            color: #ff4757;
+            display: none;
+        }
+        
+        .message-failed .failed-indicator {
+            display: block;
+        }
+        
+        .resend-button {
+            position: absolute;
+            bottom: -15px;
+            right: 5px;
+            background-color: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            cursor: pointer;
+            display: none;
+        }
+        
+        .message-failed .resend-button {
+            display: block;
+        }
+        
+        /* 图片消息样式 */
+        .message-image-container {
+            max-width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .message-image {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        
+        /* 旁白样式 */
+        .narration {
+            align-self: center;
+            max-width: 80%;
+            padding: 8px 15px;
+            margin: 10px 0;
+            background-color: rgba(0, 0, 0, 0.05);
+            border-radius: 15px;
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            font-style: italic;
+            position: relative;
+        }
+        
+        /* 时间戳样式 */
+        .timestamp {
+            font-size: 11px;
+            color: #999;
+            margin-top: 5px;
+            padding: 0 5px;
+        }
+        
+        .message-left .timestamp {
+            text-align: left;
+        }
+        
+        .message-right .timestamp {
+            text-align: right;
+        }
+        
+        /* 底部输入区域样式 */
+        .input-container {
+            height: 60px;
+            background-color: white;
+            border-top: 1px solid #e5e5e5;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            flex-shrink: 0;
+        }
+        
+        /* 交换位置后的按钮样式 */
+        .toggle-button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: transparent;
+            color: #000;
+            border: none;
+            margin-right: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: bold;
+            position: relative;
+        }
+        
+        /* 切换按钮样式 - 修改为×号 */
+        .switch-button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: transparent;
+            color: #000;
+            border: none;
+            margin-right: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+            transition: color 0.3s;
+        }
+        
+        .switch-button.other {
+            color: #999;
+        }
+        
+        .message-input {
+            flex: 1;
+            height: 40px;
+            border: none;
+            border-radius: 20px;
+            padding: 0 15px;
+            background-color: #f0f0f0;
+            outline: none;
+            font-size: 16px;
+        }
+        
+        .send-button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: transparent;
+            color: #000;
+            border: none;
+            margin-left: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .toggle-button:hover,
+        .send-button:hover {
+            background-color: #f0f0f0;
+        }
+        
+        /* 滚动条样式 */
+        .messages-container::-webkit-scrollbar {
+            width: 5px;
+        }
+        
+        .messages-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        .messages-container::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        
+        /* 状态指示器 */
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #4CAF50;
+            margin-left: 5px;
+        }
+        
+        .sender-indicator {
+            font-size: 12px;
+            margin-bottom: 5px;
+            padding: 0 10px;
+            color: #666;
+        }
+        
+        .message-right + .sender-indicator {
+            text-align: right;
+        }
+        
+        /* 历史记录界面样式 */
+        .history-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: white;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .history-header {
+            height: 80px;
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e5e5e5;
+            padding: 0 15px;
+        }
+        
+        .history-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+        
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid #e5e5e5;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .history-item:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .history-item-title {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .history-item-date {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .history-item-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .delete-history-btn {
+            background-color: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .no-history {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+        
+        /* 消息编辑和删除按钮 */
+        .message-actions {
+            position: absolute;
+            top: -25px;
+            right: 0;
+            background-color: #333;
+            border-radius: 4px;
+            display: none;
+            z-index: 10;
+        }
+        
+        .message-action {
+            padding: 5px 10px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .message-action:hover {
+            background-color: #555;
+        }
+        
+        .message:hover .message-actions {
+            display: flex;
+        }
+        
+        .narration-actions {
+            position: absolute;
+            top: -20px;
+            right: 0;
+            background-color: #333;
+            border-radius: 4px;
+            display: none;
+            z-index: 10;
+        }
+        
+        .narration:hover .narration-actions {
+            display: flex;
+        }
+        
+        .voice-actions, .call-actions {
+            position: absolute;
+            top: -20px;
+            right: 0;
+            background-color: #333;
+            border-radius: 4px;
+            display: none;
+            z-index: 10;
+        }
+        
+        .voice-message:hover .voice-actions,
+        .call-message:hover .call-actions {
+            display: flex;
+        }
+        
+        .message-edit-input {
+            width: 100%;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: inherit;
+            font-size: 15px;
+            line-height: 1.4;
+        }
+        
+        /* 加号菜单 */
+        .plus-menu {
+            position: absolute;
+            bottom: 70px;
+            left: 15px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            padding: 10px;
+            width: 200px;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+        }
+        
+        .menu-item {
+            padding: 12px 15px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .menu-item:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .menu-item i {
+            margin-right: 10px;
+            font-size: 16px;
+        }
+        
+        .menu-divider {
+            height: 1px;
+            background-color: #e5e5e5;
+            margin: 5px 0;
+        }
+        
+        /* 设置面板 */
+        .settings-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: white;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .settings-header {
+            height: 80px;
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e5e5e5;
+            padding: 0 15px;
+        }
+        
+        .settings-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        .settings-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .setting-item {
+            margin-bottom: 20px;
+        }
+        
+        .setting-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        
+        .setting-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .setting-textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .setting-checkbox {
+            margin-right: 8px;
+        }
+        
+        .setting-hint {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+        
+        .color-picker-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .color-picker {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .color-preview {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            margin-bottom: 5px;
+            border: 1px solid #e5e5e5;
+        }
+        
+        /* 时间显示 */
+        .time-display {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+            text-align: center;
+        }
+        
+        /* 语音消息样式 - 仿微信/QQ */
+        .voice-message {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 4px;
+            max-width: 200px;
+            margin-bottom: 12px;
+            position: relative;
+        }
+        
+        .voice-message-left {
+            align-self: flex-start;
+            background-color: var(--left-bubble-color);
+            color: var(--left-text-color);
+        }
+        
+        .voice-message-right {
+            align-self: flex-end;
+            background-color: var(--right-bubble-color);
+            color: var(--right-text-color);
+        }
+        
+        .voice-icon {
+            font-size: 16px;
+            margin: 0 5px;
+        }
+        
+        .voice-wave {
+            display: flex;
+            align-items: center;
+            height: 20px;
+            margin: 0 5px;
+        }
+        
+        .voice-bar {
+            width: 2px;
+            background-color: currentColor;
+            margin: 0 1px;
+            border-radius: 1px;
+            animation: wave 1.5s ease-in-out infinite;
+        }
+        
+        .voice-bar:nth-child(2) { animation-delay: 0.2s; }
+        .voice-bar:nth-child(3) { animation-delay: 0.4s; }
+        .voice-bar:nth-child(4) { animation-delay: 0.6s; }
+        .voice-bar:nth-child(5) { animation-delay: 0.8s; }
+        
+        @keyframes wave {
+            0%, 100% { height: 5px; }
+            50% { height: 15px; }
+        }
+        
+        .voice-duration {
+            font-size: 14px;
+            margin: 0 5px;
+        }
+        
+        .voice-transcription {
+            font-size: 12px;
+            color: #333;
+            margin-top: 5px;
+            padding: 5px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+            display: none;
+            width: 100%;
+        }
+        
+        .voice-transcription.show {
+            display: block;
+        }
+        
+        /* 通话记录样式 */
+        .call-message {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 4px;
+            max-width: 200px;
+            margin-bottom: 12px;
+            position: relative;
+        }
+        
+        .call-message-left {
+            align-self: flex-start;
+            background-color: var(--left-bubble-color);
+            color: var(--left-text-color);
+        }
+        
+        .call-message-right {
+            align-self: flex-end;
+            background-color: var(--right-bubble-color);
+            color: var(--right-text-color);
+        }
+        
+        .call-icon {
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        .call-details {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .call-type {
+            font-size: 14px;
+        }
+        
+        .call-duration {
+            font-size: 12px;
+            margin-left: 5px;
+        }
+        
+        .call-status {
+            font-size: 12px;
+            margin-left: 5px;
+            font-style: italic;
+        }
+        
+        /* 发送失败指示器 - 红色×号 */
+        .failed-x {
+            position: absolute;
+            color: #ff4757;
+            font-size: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        .message-failed.message-right .failed-x {
+            left: -20px;
+        }
+        
+        .message-failed.message-left .failed-x {
+            right: -20px;
+        }
+        
+        /* 语音消息布局调整 */
+        .voice-message-left {
+            flex-direction: row;
+        }
+        
+        .voice-message-right {
+            flex-direction: row;
+        }
+        
+        .voice-message-container {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .voice-transcription {
+            width: 100%;
+            margin-top: 5px;
+        }
+    </style>
+    <!-- 图标字体 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <!-- 顶部栏 -->
+    <div class="header">
+        <div class="back-button" id="back-button">
+            <
+        </div>
+        
+        <div class="contact-info">
+            <div class="avatar-container">
+                <img id="avatar-img" class="avatar" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGNpcmNsZSBjeD0iMjAiIGN5PSIyMCIgcj0iMjAiIGZpbGw9IiNGMEYwRjAiLz4KPHBhdGggZD0iTTIwIDIyQzIyLjIwOTEgMjIgMjQgMjAuMjA5MSAyNCAxOEMyNCAxNS43OTA5IDIyLjIwOTEgMTQgMjAgMTRDMTcuNzkwOSAxNCAxNiAxNS43OTA5IDE2IDE4QzE2IDIwLjIwOTEgMTcuNzkwOSAyMiAyMCAyMloiIGZpbGw9IiNDOEM4QzgiLz4KPHBhdGggZD0iTTI0IDI2SDE2VjI0QzE2IDIxLjc5MDkgMTcuNzkwOSAyMCAyMCAyMEMyMi4yMDkxIDIwIDI0IDIxLjc5MDkgMjQgMjRWMjZaIiBmaWxsPSIjQzhDOEM4Ii8+Cjwvc3ZnPgo=" alt="头像">
+            </div>
+            <div class="contact-nickname" id="contact-nickname">对方昵称</div>
+        </div>
+        
+        <div class="more-options" id="more-options">
+            ⋮
+            <!-- 下拉菜单 -->
+            <div class="dropdown-menu" id="dropdown-menu">
+                <div class="dropdown-item" id="upload-avatar">上传头像</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" id="upload-bg">上传背景图</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" id="settings-button">设置</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" id="save-chat">保存聊天记录</div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item" id="clear-messages">清空消息</div>
+            </div>
+        </div>
+        
+        <!-- 隐藏的文件输入框 -->
+        <input type="file" id="avatar-upload" class="file-input" accept="image/*">
+        <input type="file" id="bg-upload" class="file-input" accept="image/*">
+        <input type="file" id="image-upload" class="file-input" accept="image/*">
+    </div>
+    
+    <!-- 消息区域 -->
+    <div class="messages-container" id="messages-container">
+        <!-- 消息将通过JavaScript动态添加 -->
+    </div>
+    
+    <!-- 底部输入区域 -->
+    <div class="input-container">
+        <!-- 交换位置：加号在前，切换键在后 -->
+        <button class="toggle-button" id="toggle-button" title="功能菜单">
+            <span id="toggle-symbol">+</span>
+        </button>
+        <button class="switch-button" id="switch-button" title="切换发送方">
+            ×
+        </button>
+        <input type="text" class="message-input" id="message-input" placeholder="输入消息...">
+        <button class="send-button" id="send-button" title="发送">
+            ↑
+        </button>
+    </div>
+    
+    <!-- 加号菜单 -->
+    <div class="plus-menu" id="plus-menu">
+        <div class="menu-item" id="add-timestamp">
+            <i class="fas fa-clock"></i>
+            <span>添加时间戳</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-narration">
+            <i class="fas fa-comment-dots"></i>
+            <span>插入旁白</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-image">
+            <i class="fas fa-image"></i>
+            <span>发送图片</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-voice-message">
+            <i class="fas fa-microphone"></i>
+            <span>语音消息</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-voice-call">
+            <i class="fas fa-phone"></i>
+            <span>语音通话</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-video-call">
+            <i class="fas fa-video"></i>
+            <span>视频通话</span>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-item" id="add-failed-message">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span>发送失败</span>
+        </div>
+    </div>
+    
+    <!-- 历史记录界面 -->
+    <div class="history-container" id="history-container">
+        <div class="history-header">
+            <div class="back-button" id="history-back-button">
+                <
+            </div>
+            <div class="history-title">聊天记录</div>
+            <div style="width: 40px;"></div> <!-- 占位符，保持标题居中 -->
+        </div>
+        <div class="history-list" id="history-list">
+            <!-- 历史记录将通过JavaScript动态添加 -->
+        </div>
+    </div>
+    
+    <!-- 设置面板 -->
+    <div class="settings-panel" id="settings-panel">
+        <div class="settings-header">
+            <div class="back-button" id="settings-back-button">
+                <
+            </div>
+            <div class="settings-title">设置</div>
+            <div style="width: 40px;"></div> <!-- 占位符，保持标题居中 -->
+        </div>
+        <div class="settings-content">
+            <div class="setting-item">
+                <label class="setting-label">自定义字体链接</label>
+                <input type="text" class="setting-input" id="font-link" placeholder="输入字体CSS链接...">
+                <div class="setting-hint">例如：https://fonts.googleapis.com/css2?family=YourFont</div>
+            </div>
+            
+            <div class="setting-item">
+                <label class="setting-label">气泡颜色</label>
+                <div class="color-picker-container">
+                    <div class="color-picker">
+                        <div class="color-preview" id="left-color-preview" style="background-color: #ffffff;"></div>
+                        <label>对方气泡</label>
+                        <input type="color" id="left-bubble-color" value="#ffffff" class="setting-input" style="padding: 0; height: 40px;">
+                    </div>
+                    <div class="color-picker">
+                        <div class="color-preview" id="right-color-preview" style="background-color: #000000;"></div>
+                        <label>我方气泡</label>
+                        <input type="color" id="right-bubble-color" value="#000000" class="setting-input" style="padding: 0; height: 40px;">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="setting-item">
+                <label class="setting-label">文字颜色</label>
+                <div class="color-picker-container">
+                    <div class="color-picker">
+                        <div class="color-preview" id="left-text-color-preview" style="background-color: #000000;"></div>
+                        <label>对方文字</label>
+                        <input type="color" id="left-text-color" value="#000000" class="setting-input" style="padding: 0; height: 40px;">
+                    </div>
+                    <div class="color-picker">
+                        <div class="color-preview" id="right-text-color-preview" style="background-color: #ffffff;"></div>
+                        <label>我方文字</label>
+                        <input type="color" id="right-text-color" value="#ffffff" class="setting-input" style="padding: 0; height: 40px;">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" class="setting-checkbox" id="show-timestamps" checked> 显示时间戳
+                </label>
+            </div>
+            
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" class="setting-checkbox" id="show-top-time"> 显示顶部时间
+                </label>
+            </div>
+            
+            <div class="setting-item">
+                <label class="setting-label">顶部时间格式</label>
+                <input type="text" class="setting-input" id="top-time-format" placeholder="例如：星期一 10:30">
+                <div class="setting-hint">自定义顶部时间显示格式</div>
+            </div>
+            
+            <div class="setting-item">
+                <button class="delete-history-btn" id="apply-settings" style="width: 100%; padding: 12px; background-color: #007AFF;">应用设置</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取DOM元素
+        const avatarUpload = document.getElementById('avatar-upload');
+        const avatarImg = document.getElementById('avatar-img');
+        const contactNicknameElement = document.getElementById('contact-nickname');
+        const bgUpload = document.getElementById('bg-upload');
+        const imageUpload = document.getElementById('image-upload');
+        const moreOptions = document.getElementById('more-options');
+        const dropdownMenu = document.getElementById('dropdown-menu');
+        const uploadAvatarBtn = document.getElementById('upload-avatar');
+        const uploadBgBtn = document.getElementById('upload-bg');
+        const saveChatBtn = document.getElementById('save-chat');
+        const clearMessagesBtn = document.getElementById('clear-messages');
+        const settingsButton = document.getElementById('settings-button');
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const toggleButton = document.getElementById('toggle-button');
+        const toggleSymbol = document.getElementById('toggle-symbol');
+        const switchButton = document.getElementById('switch-button'); // 切换按钮
+        const backButton = document.getElementById('back-button');
+        const historyContainer = document.getElementById('history-container');
+        const historyList = document.getElementById('history-list');
+        const historyBackButton = document.getElementById('history-back-button');
+        const settingsPanel = document.getElementById('settings-panel');
+        const settingsBackButton = document.getElementById('settings-back-button');
+        const applySettingsButton = document.getElementById('apply-settings');
+        const plusMenu = document.getElementById('plus-menu');
+        
+        // 加号菜单项
+        const addTimestampBtn = document.getElementById('add-timestamp');
+        const addNarrationBtn = document.getElementById('add-narration');
+        const addImageBtn = document.getElementById('add-image');
+        const addVoiceMessageBtn = document.getElementById('add-voice-message');
+        const addVoiceCallBtn = document.getElementById('add-voice-call');
+        const addVideoCallBtn = document.getElementById('add-video-call');
+        const addFailedMessageBtn = document.getElementById('add-failed-message');
+        
+        // 设置相关元素
+        const fontLink = document.getElementById('font-link');
+        const leftBubbleColor = document.getElementById('left-bubble-color');
+        const rightBubbleColor = document.getElementById('right-bubble-color');
+        const leftTextColor = document.getElementById('left-text-color');
+        const rightTextColor = document.getElementById('right-text-color');
+        const showTimestamps = document.getElementById('show-timestamps');
+        const showTopTime = document.getElementById('show-top-time');
+        const topTimeFormat = document.getElementById('top-time-format');
+        
+        // 颜色预览元素
+        const leftColorPreview = document.getElementById('left-color-preview');
+        const rightColorPreview = document.getElementById('right-color-preview');
+        const leftTextColorPreview = document.getElementById('left-text-color-preview');
+        const rightTextColorPreview = document.getElementById('right-text-color-preview');
+        
+        // 状态变量
+        let isSendingAsMe = true; // 默认以我方身份发送
+        let contactNickname = "对方昵称";
+        let currentEditingMessage = null;
+        
+        // 应用设置
+        let settings = {
+            fontLink: "",
+            leftBubbleColor: "#ffffff",
+            rightBubbleColor: "#000000",
+            leftTextColor: "#000000",
+            rightTextColor: "#ffffff",
+            showTimestamps: true,
+            showTopTime: false,
+            topTimeFormat: ""
+        };
+        
+        // 初始化
+        function init() {
+            loadSettings();
+            updateTimeDisplay();
+            setInterval(updateTimeDisplay, 60000); // 每分钟更新一次时间显示
+            
+            // 初始化切换按钮状态
+            updateSwitchButton();
+        }
+        
+        // 更新切换按钮状态
+        function updateSwitchButton() {
+            if (isSendingAsMe) {
+                switchButton.classList.remove('other');
+            } else {
+                switchButton.classList.add('other');
+            }
+        }
+        
+        // 加载设置
+        function loadSettings() {
+            const savedSettings = localStorage.getItem('chatSettings');
+            if (savedSettings) {
+                settings = JSON.parse(savedSettings);
+                
+                // 更新UI
+                fontLink.value = settings.fontLink || "";
+                leftBubbleColor.value = settings.leftBubbleColor;
+                rightBubbleColor.value = settings.rightBubbleColor;
+                leftTextColor.value = settings.leftTextColor;
+                rightTextColor.value = settings.rightTextColor;
+                showTimestamps.checked = settings.showTimestamps;
+                showTopTime.checked = settings.showTopTime;
+                topTimeFormat.value = settings.topTimeFormat || "";
+                
+                // 更新颜色预览
+                updateColorPreviews();
+                
+                // 应用设置
+                applySettings();
+            }
+        }
+        
+        // 保存设置
+        function saveSettings() {
+            settings.fontLink = fontLink.value;
+            settings.leftBubbleColor = leftBubbleColor.value;
+            settings.rightBubbleColor = rightBubbleColor.value;
+            settings.leftTextColor = leftTextColor.value;
+            settings.rightTextColor = rightTextColor.value;
+            settings.showTimestamps = showTimestamps.checked;
+            settings.showTopTime = showTopTime.checked;
+            settings.topTimeFormat = topTimeFormat.value;
+            
+            localStorage.setItem('chatSettings', JSON.stringify(settings));
+            
+            // 应用设置
+            applySettings();
+            
+            // 更新时间显示
+            updateTimeDisplay();
+            
+            alert('设置已保存！');
+        }
+        
+        // 应用设置
+        function applySettings() {
+            // 应用字体
+            if (settings.fontLink) {
+                // 移除现有的字体链接
+                const existingFontLink = document.querySelector('link[data-custom-font="true"]');
+                if (existingFontLink) {
+                    existingFontLink.remove();
+                }
+                
+                // 添加新的字体链接
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = settings.fontLink;
+                link.setAttribute('data-custom-font', 'true');
+                document.head.appendChild(link);
+                
+                // 设置CSS变量
+                document.documentElement.style.setProperty('--chat-font', `'CustomFont', ${getFontFamilyFromLink(settings.fontLink)}, -apple-system, BlinkMacSystemFont, sans-serif`);
+            } else {
+                document.documentElement.style.setProperty('--chat-font', `'CustomFont', -apple-system, BlinkMacSystemFont, sans-serif`);
+            }
+            
+            // 应用颜色
+            document.documentElement.style.setProperty('--left-bubble-color', settings.leftBubbleColor);
+            document.documentElement.style.setProperty('--right-bubble-color', settings.rightBubbleColor);
+            document.documentElement.style.setProperty('--left-text-color', settings.leftTextColor);
+            document.documentElement.style.setProperty('--right-text-color', settings.rightTextColor);
+            
+            // 更新颜色预览
+            updateColorPreviews();
+        }
+        
+        // 从字体链接中提取字体家族名称
+        function getFontFamilyFromLink(link) {
+            const match = link.match(/family=([^&:]+)/);
+            if (match && match[1]) {
+                return match[1].replace(/\+/g, ' ');
+            }
+            return '';
+        }
+        
+        // 更新颜色预览
+        function updateColorPreviews() {
+            leftColorPreview.style.backgroundColor = settings.leftBubbleColor;
+            rightColorPreview.style.backgroundColor = settings.rightBubbleColor;
+            leftTextColorPreview.style.backgroundColor = settings.leftTextColor;
+            rightTextColorPreview.style.backgroundColor = settings.rightTextColor;
+        }
+        
+        // 更新时间显示
+        function updateTimeDisplay() {
+            // 移除现有的时间显示
+            const existingTimeDisplay = document.querySelector('.time-display');
+            if (existingTimeDisplay) {
+                existingTimeDisplay.remove();
+            }
+            
+            // 如果设置为显示顶部时间
+            if (settings.showTopTime) {
+                const timeDisplay = document.createElement('div');
+                timeDisplay.className = 'time-display';
+                
+                // 使用自定义时间格式或默认格式
+                if (settings.topTimeFormat) {
+                    timeDisplay.textContent = settings.topTimeFormat;
+                } else {
+                    // 使用当前时间
+                    const now = new Date();
+                    timeDisplay.textContent = formatTime(now, true);
+                }
+                
+                // 插入到消息容器顶部
+                if (messagesContainer.firstChild) {
+                    messagesContainer.insertBefore(timeDisplay, messagesContainer.firstChild);
+                } else {
+                    messagesContainer.appendChild(timeDisplay);
+                }
+            }
+        }
+        
+        // 格式化时间
+        function formatTime(date, includeDate = false) {
+            const hours = date.getHours();
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            
+            if (includeDate) {
+                const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+                const weekday = weekdays[date.getDay()];
+                return `${weekday} ${hours}:${minutes}`;
+            }
+            
+            return `${hours}:${minutes}`;
+        }
+        
+        // 点击三个点图标显示/隐藏下拉菜单
+        moreOptions.addEventListener('click', function(e) {
+            e.stopPropagation();
+            dropdownMenu.style.display = dropdownMenu.style.display === 'block' ? 'none' : 'block';
+        });
+        
+        // 点击页面其他地方隐藏下拉菜单和加号菜单
+        document.addEventListener('click', function() {
+            dropdownMenu.style.display = 'none';
+            plusMenu.style.display = 'none';
+        });
+        
+        // 阻止下拉菜单内部点击事件冒泡
+        dropdownMenu.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+        
+        // 阻止加号菜单内部点击事件冒泡
+        plusMenu.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+        
+        // 上传头像功能
+        uploadAvatarBtn.addEventListener('click', function() {
+            avatarUpload.click();
+        });
+        
+        avatarUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    avatarImg.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+            dropdownMenu.style.display = 'none';
+        });
+        
+        // 对方昵称编辑功能
+        contactNicknameElement.addEventListener('click', function() {
+            const currentText = contactNicknameElement.textContent;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'contact-nickname-input';
+            input.value = currentText;
+            
+            contactNicknameElement.innerHTML = '';
+            contactNicknameElement.appendChild(input);
+            input.focus();
+            input.select();
+            
+            input.addEventListener('blur', function() {
+                saveContactNickname(input.value);
+            });
+            
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    saveContactNickname(input.value);
+                }
+            });
+        });
+        
+        function saveContactNickname(newNickname) {
+            if (newNickname.trim() !== '') {
+                contactNickname = newNickname.trim();
+                contactNicknameElement.textContent = contactNickname;
+            } else {
+                contactNicknameElement.textContent = contactNickname;
+            }
+        }
+        
+        // 上传背景图功能
+        uploadBgBtn.addEventListener('click', function() {
+            bgUpload.click();
+            dropdownMenu.style.display = 'none';
+        });
+        
+        bgUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    messagesContainer.style.backgroundImage = `url(${e.target.result})`;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // 设置按钮功能
+        settingsButton.addEventListener('click', function() {
+            settingsPanel.style.display = 'flex';
+            dropdownMenu.style.display = 'none';
+        });
+        
+        // 设置返回按钮功能
+        settingsBackButton.addEventListener('click', function() {
+            settingsPanel.style.display = 'none';
+        });
+        
+        // 应用设置按钮功能
+        applySettingsButton.addEventListener('click', function() {
+            saveSettings();
+            settingsPanel.style.display = 'none';
+        });
+        
+        // 保存聊天记录功能
+        saveChatBtn.addEventListener('click', function() {
+            const messages = [];
+            const messageElements = messagesContainer.querySelectorAll('.message, .narration, .voice-message, .call-message, .time-display');
+            
+            messageElements.forEach(messageElement => {
+                if (messageElement.classList.contains('narration')) {
+                    // 旁白消息
+                    const content = messageElement.textContent;
+                    messages.push({ type: 'narration', content });
+                } else if (messageElement.classList.contains('time-display')) {
+                    // 时间显示
+                    const content = messageElement.textContent;
+                    messages.push({ type: 'time-display', content });
+                } else if (messageElement.classList.contains('voice-message')) {
+                    // 语音消息
+                    const duration = messageElement.querySelector('.voice-duration').textContent;
+                    const transcription = messageElement.querySelector('.voice-transcription') ? messageElement.querySelector('.voice-transcription').textContent : '';
+                    const side = messageElement.classList.contains('voice-message-right') ? 'right' : 'left';
+                    messages.push({ type: 'voice', content: duration, transcription, side });
+                } else if (messageElement.classList.contains('call-message')) {
+                    // 通话消息
+                    const callType = messageElement.querySelector('.call-type').textContent;
+                    const duration = messageElement.querySelector('.call-duration') ? messageElement.querySelector('.call-duration').textContent : '';
+                    const status = messageElement.querySelector('.call-status') ? messageElement.querySelector('.call-status').textContent : '';
+                    const side = messageElement.classList.contains('call-message-right') ? 'right' : 'left';
+                    messages.push({ type: 'call', content: { callType, duration, status }, side });
+                } else {
+                    // 普通消息（文本和图片）
+                    const textElement = messageElement.querySelector('span');
+                    const imageElement = messageElement.querySelector('.message-image');
+                    const timestampElement = messageElement.querySelector('.timestamp');
+                    const isFailed = messageElement.classList.contains('message-failed');
+                    
+                    if (textElement) {
+                        const text = textElement.textContent;
+                        const side = messageElement.classList.contains('message-right') ? 'right' : 'left';
+                        const timestamp = timestampElement ? timestampElement.textContent : '';
+                        messages.push({ type: 'text', content: text, side, timestamp, failed: isFailed });
+                    } else if (imageElement) {
+                        const imageSrc = imageElement.src;
+                        const side = messageElement.classList.contains('message-right') ? 'right' : 'left';
+                        const timestamp = timestampElement ? timestampElement.textContent : '';
+                        messages.push({ type: 'image', content: imageSrc, side, timestamp, failed: isFailed });
+                    }
+                }
+            });
+            
+            const chatData = {
+                messages: messages,
+                contactNickname: contactNickname,
+                avatar: avatarImg.src,
+                background: messagesContainer.style.backgroundImage,
+                timestamp: new Date().toISOString(),
+                date: new Date().toLocaleString(),
+                settings: settings
+            };
+            
+            // 获取现有历史记录
+            let history = JSON.parse(localStorage.getItem('chatHistory') || '[]');
+            
+            // 添加新记录
+            history.unshift(chatData);
+            
+            // 保存到本地存储
+            localStorage.setItem('chatHistory', JSON.stringify(history));
+            
+            alert('聊天记录已保存！');
+            dropdownMenu.style.display = 'none';
+        });
+        
+        // 清空消息功能
+        clearMessagesBtn.addEventListener('click', function() {
+            if (confirm('确定要清空所有消息吗？')) {
+                messagesContainer.innerHTML = '';
+                // 更新时间显示
+                updateTimeDisplay();
+            }
+            dropdownMenu.style.display = 'none';
+        });
+        
+        // 切换发送方功能 - 使用新增的切换按钮
+        switchButton.addEventListener('click', function() {
+            isSendingAsMe = !isSendingAsMe;
+            updateSwitchButton();
+        });
+        
+        // 加号按钮点击显示菜单
+        toggleButton.addEventListener('click', function(e) {
+            e.stopPropagation();
+            plusMenu.style.display = plusMenu.style.display === 'flex' ? 'none' : 'flex';
+        });
+        
+        // 添加时间戳功能
+        addTimestampBtn.addEventListener('click', function() {
+            const customTime = prompt('请输入时间（格式：HH:MM）：', formatTime(new Date()));
+            if (customTime) {
+                addTimestampMessage(customTime);
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 添加旁白功能
+        addNarrationBtn.addEventListener('click', function() {
+            const narrationText = prompt('请输入旁白内容：');
+            if (narrationText && narrationText.trim() !== '') {
+                addNarration(narrationText);
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 添加图片功能
+        addImageBtn.addEventListener('click', function() {
+            imageUpload.click();
+            plusMenu.style.display = 'none';
+        });
+        
+        // 处理图片上传
+        imageUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // 添加图片消息
+                    addImageMessage(e.target.result, isSendingAsMe ? 'right' : 'left');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // 添加语音消息功能
+        addVoiceMessageBtn.addEventListener('click', function() {
+            const durationInput = prompt('请输入语音时长（秒）：', '5');
+            if (durationInput) {
+                const duration = parseInt(durationInput) || 5;
+                const transcription = prompt('请输入语音转文字内容（可选）：') || '';
+                addVoiceMessage(duration, transcription, isSendingAsMe ? 'right' : 'left');
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 添加语音通话功能
+        addVoiceCallBtn.addEventListener('click', function() {
+            const durationInput = prompt('请输入通话时长（秒）：', '60');
+            if (durationInput) {
+                const duration = parseInt(durationInput) || 60;
+                const status = prompt('请输入通话状态（接通/取消/未接）：', '接通');
+                addCallMessage('语音通话', duration, isSendingAsMe ? 'right' : 'left', status);
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 添加视频通话功能
+        addVideoCallBtn.addEventListener('click', function() {
+            const durationInput = prompt('请输入通话时长（秒）：', '120');
+            if (durationInput) {
+                const duration = parseInt(durationInput) || 120;
+                const status = prompt('请输入通话状态（接通/取消/未接）：', '接通');
+                addCallMessage('视频通话', duration, isSendingAsMe ? 'right' : 'left', status);
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 添加发送失败功能
+        addFailedMessageBtn.addEventListener('click', function() {
+            const messageText = prompt('请输入消息内容：');
+            if (messageText && messageText.trim() !== '') {
+                addFailedMessage(messageText, isSendingAsMe ? 'right' : 'left');
+            }
+            plusMenu.style.display = 'none';
+        });
+        
+        // 返回按钮功能 - 显示历史记录
+        backButton.addEventListener('click', function() {
+            historyContainer.style.display = 'flex';
+            loadHistoryList();
+        });
+        
+        // 历史记录返回按钮功能
+        historyBackButton.addEventListener('click', function() {
+            historyContainer.style.display = 'none';
+        });
+        
+        // 加载历史记录列表
+        function loadHistoryList() {
+            const history = JSON.parse(localStorage.getItem('chatHistory') || '[]');
+            historyList.innerHTML = '';
+            
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="no-history">暂无保存的聊天记录</div>';
+                return;
+            }
+            
+            history.forEach((item, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                historyItem.innerHTML = `
+                    <div>
+                        <div class="history-item-title">${item.contactNickname}</div>
+                        <div class="history-item-date">${item.date}</div>
+                    </div>
+                    <div class="history-item-actions">
+                        <span style="font-size: 12px; color: #999;">${item.messages.length} 条消息</span>
+                        <button class="delete-history-btn" data-index="${index}">删除</button>
+                    </div>
+                `;
+                
+                historyItem.addEventListener('click', function(e) {
+                    // 防止点击删除按钮时触发加载
+                    if (!e.target.classList.contains('delete-history-btn')) {
+                        loadChatHistory(item);
+                        historyContainer.style.display = 'none';
+                    }
+                });
+                
+                // 为删除按钮绑定事件
+                const deleteButton = historyItem.querySelector('.delete-history-btn');
+                deleteButton.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    deleteHistory(index);
+                });
+                
+                historyList.appendChild(historyItem);
+            });
+        }
+        
+        // 删除历史记录
+        function deleteHistory(index) {
+            if (confirm('确定要删除这条聊天记录吗？')) {
+                let history = JSON.parse(localStorage.getItem('chatHistory') || '[]');
+                history.splice(index, 1);
+                localStorage.setItem('chatHistory', JSON.stringify(history));
+                loadHistoryList();
+            }
+        }
+        
+        // 加载特定聊天记录
+        function loadChatHistory(chatData) {
+            // 清空当前消息
+            messagesContainer.innerHTML = '';
+            
+            // 设置联系人昵称
+            contactNickname = chatData.contactNickname;
+            contactNicknameElement.textContent = contactNickname;
+            
+            // 设置头像
+            avatarImg.src = chatData.avatar;
+            
+            // 设置背景
+            if (chatData.background && chatData.background !== 'none') {
+                messagesContainer.style.backgroundImage = chatData.background;
+            } else {
+                messagesContainer.style.backgroundImage = '';
+            }
+            
+            // 加载设置
+            if (chatData.settings) {
+                settings = chatData.settings;
+                loadSettings();
+            }
+            
+            // 更新时间显示
+            updateTimeDisplay();
+            
+            // 添加消息
+            chatData.messages.forEach(message => {
+                if (message.type === 'text') {
+                    if (message.failed) {
+                        addFailedMessage(message.content, message.side, message.timestamp);
+                    } else {
+                        addMessage(message.content, message.side, message.timestamp);
+                    }
+                } else if (message.type === 'image') {
+                    if (message.failed) {
+                        addFailedImageMessage(message.content, message.side, message.timestamp);
+                    } else {
+                        addImageMessage(message.content, message.side, message.timestamp);
+                    }
+                } else if (message.type === 'narration') {
+                    addNarration(message.content);
+                } else if (message.type === 'voice') {
+                    addVoiceMessage(parseInt(message.content), message.transcription, message.side);
+                } else if (message.type === 'call') {
+                    addCallMessage(message.content.callType, parseInt(message.content.duration), message.side, message.content.status);
+                } else if (message.type === 'time-display') {
+                    addTimestampMessage(message.content);
+                }
+            });
+        }
+        
+        // 添加时间戳消息
+        function addTimestampMessage(timestamp) {
+            const timeDisplay = document.createElement('div');
+            timeDisplay.className = 'time-display';
+            timeDisplay.textContent = timestamp;
+            
+            messagesContainer.appendChild(timeDisplay);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 添加旁白
+        function addNarration(text) {
+            const narrationElement = document.createElement('div');
+            narrationElement.classList.add('narration');
+            narrationElement.textContent = text;
+            
+            // 添加删除按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'narration-actions';
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteNarration(narrationElement);
+            });
+            
+            actionsElement.appendChild(deleteButton);
+            narrationElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(narrationElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 删除旁白
+        function deleteNarration(narrationElement) {
+            if (confirm('确定要删除这条旁白吗？')) {
+                narrationElement.remove();
+            }
+        }
+        
+        // 发送消息功能
+        function sendMessage() {
+            const messageText = messageInput.value.trim();
+            if (messageText === '') return;
+            
+            // 添加消息
+            addMessage(messageText, isSendingAsMe ? 'right' : 'left');
+            
+            // 清空输入框
+            messageInput.value = '';
+        }
+        
+        // 添加消息到聊天区域
+        function addMessage(text, side, customTimestamp = null) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', `message-${side}`);
+            
+            // 添加消息内容
+            const messageContent = document.createElement('span');
+            messageContent.textContent = text;
+            messageElement.appendChild(messageContent);
+            
+            // 添加时间戳（如果设置中开启）
+            if (settings.showTimestamps) {
+                const timestampElement = document.createElement('div');
+                timestampElement.classList.add('timestamp');
+                
+                // 使用自定义时间戳或当前时间
+                if (customTimestamp) {
+                    timestampElement.textContent = customTimestamp;
+                } else {
+                    timestampElement.textContent = formatTime(new Date());
+                }
+                
+                messageElement.appendChild(timestampElement);
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'message-actions';
+            
+            const editButton = document.createElement('div');
+            editButton.className = 'message-action';
+            editButton.textContent = '编辑';
+            editButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editMessage(messageElement, messageContent);
+            });
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(messageElement);
+            });
+            
+            actionsElement.appendChild(editButton);
+            actionsElement.appendChild(deleteButton);
+            messageElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(messageElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 添加图片消息
+        function addImageMessage(imageSrc, side, customTimestamp = null) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', `message-${side}`);
+            
+            // 添加图片容器
+            const imageContainer = document.createElement('div');
+            imageContainer.className = 'message-image-container';
+            
+            // 添加图片
+            const imageElement = document.createElement('img');
+            imageElement.src = imageSrc;
+            imageElement.className = 'message-image';
+            imageContainer.appendChild(imageElement);
+            
+            messageElement.appendChild(imageContainer);
+            
+            // 添加时间戳（如果设置中开启）
+            if (settings.showTimestamps) {
+                const timestampElement = document.createElement('div');
+                timestampElement.classList.add('timestamp');
+                
+                // 使用自定义时间戳或当前时间
+                if (customTimestamp) {
+                    timestampElement.textContent = customTimestamp;
+                } else {
+                    timestampElement.textContent = formatTime(new Date());
+                }
+                
+                messageElement.appendChild(timestampElement);
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'message-actions';
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(messageElement);
+            });
+            
+            actionsElement.appendChild(deleteButton);
+            messageElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(messageElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 添加发送失败的图片消息
+        function addFailedImageMessage(imageSrc, side, customTimestamp = null) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', `message-${side}`, 'message-failed');
+            
+            // 添加红色×号
+            const failedX = document.createElement('div');
+            failedX.className = 'failed-x';
+            failedX.innerHTML = '✕';
+            messageElement.appendChild(failedX);
+            
+            // 添加图片容器
+            const imageContainer = document.createElement('div');
+            imageContainer.className = 'message-image-container';
+            
+            // 添加图片
+            const imageElement = document.createElement('img');
+            imageElement.src = imageSrc;
+            imageElement.className = 'message-image';
+            imageContainer.appendChild(imageElement);
+            
+            messageElement.appendChild(imageContainer);
+            
+            // 添加时间戳（如果设置中开启）
+            if (settings.showTimestamps) {
+                const timestampElement = document.createElement('div');
+                timestampElement.classList.add('timestamp');
+                
+                // 使用自定义时间戳或当前时间
+                if (customTimestamp) {
+                    timestampElement.textContent = customTimestamp;
+                } else {
+                    timestampElement.textContent = formatTime(new Date());
+                }
+                
+                messageElement.appendChild(timestampElement);
+            }
+            
+            // 添加发送失败指示器
+            const failedIndicator = document.createElement('div');
+            failedIndicator.className = 'failed-indicator';
+            failedIndicator.textContent = '发送失败';
+            messageElement.appendChild(failedIndicator);
+            
+            // 添加重新发送按钮
+            const resendButton = document.createElement('button');
+            resendButton.className = 'resend-button';
+            resendButton.textContent = '重新发送';
+            resendButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                // 移除失败状态
+                messageElement.classList.remove('message-failed');
+                failedIndicator.remove();
+                resendButton.remove();
+                failedX.remove();
+            });
+            messageElement.appendChild(resendButton);
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'message-actions';
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(messageElement);
+            });
+            
+            actionsElement.appendChild(deleteButton);
+            messageElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(messageElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 添加语音消息
+        function addVoiceMessage(duration, transcription, side) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('voice-message', `voice-message-${side}`);
+            
+            // 根据发送方调整布局
+            if (side === 'right') {
+                // 我方发送 - 图标在左
+                messageElement.innerHTML = `
+                    <div class="voice-icon"><i class="fas fa-play"></i></div>
+                    <div class="voice-wave">
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                    </div>
+                    <div class="voice-duration">${duration}"</div>
+                `;
+            } else {
+                // 对方发送 - 图标在左
+                messageElement.innerHTML = `
+                    <div class="voice-icon"><i class="fas fa-play"></i></div>
+                    <div class="voice-wave">
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                    </div>
+                    <div class="voice-duration">${duration}"</div>
+                `;
+            }
+            
+            // 添加转文字内容（如果有）
+            if (transcription) {
+                const transcriptionElement = document.createElement('div');
+                transcriptionElement.className = 'voice-transcription';
+                transcriptionElement.textContent = transcription;
+                messageElement.appendChild(transcriptionElement);
+                
+                // 点击语音消息显示/隐藏转文字
+                messageElement.addEventListener('click', function() {
+                    transcriptionElement.classList.toggle('show');
+                });
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'voice-actions';
+            
+            const editButton = document.createElement('div');
+            editButton.className = 'message-action';
+            editButton.textContent = '编辑';
+            editButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editVoiceMessage(messageElement, duration, transcription);
+            });
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(messageElement);
+            });
+            
+            actionsElement.appendChild(editButton);
+            actionsElement.appendChild(deleteButton);
+            messageElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(messageElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 编辑语音消息
+        function editVoiceMessage(messageElement, currentDuration, currentTranscription) {
+            const newDuration = prompt('请输入新的语音时长（秒）：', currentDuration);
+            if (newDuration === null) return;
+            
+            const newTranscription = prompt('请输入新的语音转文字内容（可选）：', currentTranscription || '') || '';
+            
+            // 删除原消息
+            messageElement.remove();
+            
+            // 添加新消息
+            addVoiceMessage(parseInt(newDuration) || currentDuration, newTranscription, 
+                           messageElement.classList.contains('voice-message-right') ? 'right' : 'left');
+        }
+        
+        // 添加通话消息
+        function addCallMessage(callType, duration, side, status = '接通') {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('call-message', `call-message-${side}`);
+            
+            // 计算通话时长显示
+            const minutes = Math.floor(duration / 60);
+            const seconds = duration % 60;
+            const durationText = status === '接通' ? `${minutes > 0 ? `${minutes}分` : ''}${seconds}秒` : '';
+            
+            // 根据发送方调整图标位置
+            if (side === 'right') {
+                // 我方发送 - 图标在左
+                messageElement.innerHTML = `
+                    <div class="call-icon">${callType === '语音通话' ? '<i class="fas fa-phone"></i>' : '<i class="fas fa-video"></i>'}</div>
+                    <div class="call-details">
+                        <div class="call-type">${callType} <span class="call-duration">${durationText}</span> <span class="call-status">${status}</span></div>
+                    </div>
+                `;
+            } else {
+                // 对方发送 - 图标在左
+                messageElement.innerHTML = `
+                    <div class="call-icon">${callType === '语音通话' ? '<i class="fas fa-phone"></i>' : '<i class="fas fa-video"></i>'}</div>
+                    <div class="call-details">
+                        <div class="call-type">${callType} <span class="call-duration">${durationText}</span> <span class="call-status">${status}</span></div>
+                    </div>
+                `;
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'call-actions';
+            
+            const editButton = document.createElement('div');
+            editButton.className = 'message-action';
+            editButton.textContent = '编辑';
+            editButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editCallMessage(messageElement, callType, duration, status);
+            });
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(messageElement);
+            });
+            
+            actionsElement.appendChild(editButton);
+            actionsElement.appendChild(deleteButton);
+            messageElement.appendChild(actionsElement);
+            
+            messagesContainer.appendChild(messageElement);
+            
+            // 滚动到底部
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+        
+        // 编辑通话消息
+        function editCallMessage(messageElement, currentCallType, currentDuration, currentStatus) {
+            const newCallType = prompt('请输入通话类型：', currentCallType);
+            if (newCallType === null) return;
+            
+            const newDuration = prompt('请输入新的通话时长（秒）：', currentDuration);
+            if (newDuration === null) return;
+            
+            const newStatus = prompt('请输入通话状态（接通/取消/未接）：', currentStatus);
+            if (newStatus === null) return;
+            
+            // 删除原消息
+            messageElement.remove();
+            
+            // 添加新消息
+            addCallMessage(newCallType, parseInt(newDuration) || currentDuration, 
+                          messageElement.classList.contains('call-message-right') ? 'right' : 'left', newStatus);
+        }
+        
+        // 编辑消息
+        function editMessage(messageElement, messageContent) {
+            if (currentEditingMessage) {
+                return; // 已经有消息在编辑中
+            }
+            
+            const originalText = messageContent.textContent;
+            const timestampElement = messageElement.querySelector('.timestamp');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'message-edit-input';
+            input.value = originalText;
+            
+            // 保存时间戳
+            const timestampHTML = timestampElement ? timestampElement.outerHTML : '';
+            
+            messageElement.innerHTML = '';
+            messageElement.appendChild(input);
+            
+            // 恢复时间戳
+            if (timestampHTML) {
+                messageElement.insertAdjacentHTML('beforeend', timestampHTML);
+            }
+            
+            input.focus();
+            input.select();
+            
+            currentEditingMessage = {
+                element: messageElement,
+                originalText: originalText,
+                side: messageElement.classList.contains('message-right') ? 'right' : 'left'
+            };
+            
+            // 保存编辑
+            input.addEventListener('blur', function() {
+                saveMessageEdit(input.value);
+            });
+            
+            // 按Enter保存，按ESC取消
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    saveMessageEdit(input.value);
+                } else if (e.key === 'Escape') {
+                    cancelMessageEdit();
+                }
+            });
+        }
+        
+        // 保存消息编辑
+        function saveMessageEdit(newText) {
+            if (!currentEditingMessage) return;
+            
+            const { element, side } = currentEditingMessage;
+            const timestampElement = element.querySelector('.timestamp');
+            
+            // 保存时间戳
+            const timestampHTML = timestampElement ? timestampElement.outerHTML : '';
+            
+            // 还原消息元素
+            element.innerHTML = '';
+            
+            // 添加消息内容
+            const messageContent = document.createElement('span');
+            messageContent.textContent = newText || currentEditingMessage.originalText;
+            element.appendChild(messageContent);
+            
+            // 恢复时间戳
+            if (timestampHTML) {
+                element.insertAdjacentHTML('beforeend', timestampHTML);
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'message-actions';
+            
+            const editButton = document.createElement('div');
+            editButton.className = 'message-action';
+            editButton.textContent = '编辑';
+            editButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editMessage(element, messageContent);
+            });
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(element);
+            });
+            
+            actionsElement.appendChild(editButton);
+            actionsElement.appendChild(deleteButton);
+            element.appendChild(actionsElement);
+            
+            currentEditingMessage = null;
+        }
+        
+        // 取消消息编辑
+        function cancelMessageEdit() {
+            if (!currentEditingMessage) return;
+            
+            const { element, originalText, side } = currentEditingMessage;
+            const timestampElement = element.querySelector('.timestamp');
+            
+            // 保存时间戳
+            const timestampHTML = timestampElement ? timestampElement.outerHTML : '';
+            
+            // 还原消息元素
+            element.innerHTML = '';
+            
+            // 添加消息内容
+            const messageContent = document.createElement('span');
+            messageContent.textContent = originalText;
+            element.appendChild(messageContent);
+            
+            // 恢复时间戳
+            if (timestampHTML) {
+                element.insertAdjacentHTML('beforeend', timestampHTML);
+            }
+            
+            // 添加操作按钮
+            const actionsElement = document.createElement('div');
+            actionsElement.className = 'message-actions';
+            
+            const editButton = document.createElement('div');
+            editButton.className = 'message-action';
+            editButton.textContent = '编辑';
+            editButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                editMessage(element, messageContent);
+            });
+            
+            const deleteButton = document.createElement('div');
+            deleteButton.className = 'message-action';
+            deleteButton.textContent = '删除';
+            deleteButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteMessage(element);
+            });
+            
+            actionsElement.appendChild(editButton);
+            actionsElement.appendChild(deleteButton);
+            element.appendChild(actionsElement);
+            
+            currentEditingMessage = null;
+        }
+        
+        // 删除消息
+        function deleteMessage(messageElement) {
+            if (confirm('确定要删除这条消息吗？')) {
+                messageElement.remove();
+            }
+        }
+        
+        // 事件监听
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        // 初始化
+        init();
+    </script>
+</body>
+</html>
